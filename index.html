@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#ff7e5f">
+<title>橘貓接星星 🐱⭐</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0;
+    width: 100vw; height: 100vh;
+    overflow: hidden;
+    background: linear-gradient(180deg, #ffe66d 0%, #ffb347 60%, #ff7e5f 100%);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans TC", sans-serif;
+    color: #333;
+    touch-action: none;
+  }
+
+  #game {
+    position: relative;
+    width: 100%; height: 100%;
+    display: flex; flex-direction: column; align-items: center;
+  }
+
+  /* 疊加層：HUD 與菜單 */
+  .layer {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    pointer-events: none; z-index: 10;
+  }
+  .layer > * { pointer-events: auto; }
+
+  .hud {
+    flex-direction: row; justify-content: space-between; align-items: flex-start;
+    padding: 14px 16px; width: 100%; justify-content: center; gap: 30px;
+  }
+  .stat {
+    background: rgba(255,255,255,0.9);
+    border: 3px solid #ff7e5f;
+    border-radius: 14px;
+    padding: 6px 14px;
+    font-weight: 800; font-size: 16px; color: #d35400;
+    box-shadow: 0 3px 0 #b9770e;
+    min-width: 70px; text-align: center;
+  }
+
+  .menu {
+    background: rgba(255,255,255,0.92);
+    border-radius: 24px;
+    padding: 26px 28px;
+    text-align: center;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.18);
+    max-width: 90%; width: 320px;
+    border: 4px solid #ff7e5f;
+  }
+  .menu h1 {
+    font-size: 30px; margin: 0 0 8px; color: #d35400;
+    text-shadow: 1px 1px 0 #fff;
+  }
+  .menu p.sub { font-size: 15px; color: #666; margin: 0 0 18px; line-height: 1.5; }
+
+  button {
+    font-family: inherit; font-size: 18px; font-weight: 800;
+    color: #fff; background: #ff7e5f; border: none; border-radius: 14px;
+    padding: 14px 30px; cursor: pointer; box-shadow: 0 4px 0 #d35400;
+    transform: translateY(0); transition: transform .08s, box-shadow .08s;
+  }
+  button:active { transform: translateY(4px); box-shadow: 0 0 0 #d35400; }
+  button:disabled { opacity: .6; cursor: not-allowed; }
+
+  .controls {
+    margin-top: 14px; display: flex; gap: 10px; justify-content: center;
+  }
+  .ctrl-btn {
+    width: 64px; height: 64px; border-radius: 50%; font-size: 26px; display: flex; align-items: center; justify-content: center;
+  }
+
+  /* 遊戲畫布 */
+  canvas {
+    display: block; width: 100%; height: 100%; background: transparent;
+  }
+
+  /* 動畫：星星、貓咪 */
+  .sprite {
+    position: absolute;
+    pointer-events: none;
+    font-size: 40px;
+    user-select: none;
+    line-height: 1;
+  }
+  .cat { font-size: 56px; z-index: 5; transition: left .05s linear; }
+
+  /* 暗淡遮罩（遊戲結束時） */
+  #overlay {
+    position: absolute; inset: 0; background: rgba(0,0,0,0.35);
+    display: none; flex-direction: column; align-items: center; justify-content: center;
+    z-index: 20;
+  }
+  #overlay.show { display: flex; }
+
+  /* 小提示 */
+  .tip { margin-top: 10px; font-size: 13px; color: #888; }
+
+  /* 電腦端鍵盤提示僅在大螢幕顯示 */
+  @media (min-width: 768px) {
+    #game { height: 100vh; max-height: 700px; margin: auto; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 40px rgba(0,0,0,0.3); }
+    .menu h1 { font-size: 36px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="game">
+  <canvas id="bg"></canvas>
+
+  <div id="hud" class="layer hud">
+    <div class="stat">分數 <span id="score">0</span></div>
+    <div class="stat">生命 <span id="lives">❤️❤️❤️</span></div>
+    <div class="stat">最高 <span id="high">0</span></div>
+  </div>
+
+  <div id="menu" class="layer menu">
+    <h1>🐱 橘貓接星星</h1>
+    <p class="sub">用手指左右拖動橘貓<br>接住掉下來的星星 ⭐<br>接不到就會扣生命喔</p>
+    <button id="btnStart">開始遊戲</button>
+    <div class="tip">電腦可用 ← → 鍵移動</div>
+  </div>
+
+  <div id="overlay" class="layer">
+    <div class="menu">
+      <h2 id="ovTitle">遊戲結束</h2>
+      <p id="ovMsg">你接了 <span id="ovScore">0</span> 顆星星</p>
+      <button id="btnRetry">再玩一次</button>
+    </div>
+  </div>
+
+  <div class="layer controls">
+    <button class="ctrl-btn" id="btnLeft" title="向左">←</button>
+    <button class="ctrl-btn" id="btnRight" title="向右">→</button>
+  </div>
+
+  <div id="cat" class="sprite cat" style="left: 50%; bottom: 40px;">🐱</div>
+</div>
+
+<script>
+(function(){
+  const canvas = document.getElementById('bg');
+  const ctx = canvas.getContext('2d');
+
+  const elScore = document.getElementById('score');
+  const elLives = document.getElementById('lives');
+  const elHigh = document.getElementById('high');
+  const elMenu = document.getElementById('menu');
+  const elOverlay = document.getElementById('overlay');
+  const elOvTitle = document.getElementById('ovTitle');
+  const elOvMsg = document.getElementById('ovMsg');
+  const elOvScore = document.getElementById('ovScore');
+  const elCat = document.getElementById('cat');
+  const btnStart = document.getElementById('btnStart');
+  const btnRetry = document.getElementById('btnRetry');
+  const btnLeft = document.getElementById('btnLeft');
+  const btnRight = document.getElementById('btnRight');
+
+  // ---------- 狀態 ----------
+  let W, H;
+  let score = 0;
+  let lives = 3;
+  let high = parseInt(localStorage.getItem('ocs_high') || '0', 10);
+  let playing = false;
+  let animId = null;
+  let lastTime = 0;
+  let spawnTimer = 0;
+  let baseSpeed = 2.6;
+  let speed = baseSpeed;
+  let catX = 0;
+  const catWidth = 78;   // 約 56px 字體 + 邊距
+  const catSpeed = 14;
+  const stars = [];
+  let spawnInterval = 860; // ms
+
+  elHigh.textContent = high;
+
+  function resize(){
+    W = canvas.width = canvas.parentElement.clientWidth || window.innerWidth;
+    H = canvas.height = canvas.parentElement.clientHeight || window.innerHeight;
+    // 讓貓咪始終在可見範圍
+    if (catX < 0) catX = 0;
+    if (catX > W - catWidth) catX = W - catWidth;
+    elCat.style.left = catX + 'px';
+    elCat.style.bottom = (H * 0.08) + 'px';
+    drawBg();
+  }
+  window.addEventListener('resize', resize);
+
+  // ---------- 背景（簡單漸層＋裝飾星星，效能友好）----------
+  function drawBg(){
+    const grad = ctx.createLinearGradient(0,0,0,H);
+    grad.addColorStop(0, '#ffe66d');
+    grad.addColorStop(0.55, '#ffb347');
+    grad.addColorStop(1, '#ff7e5f');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0,0,W,H);
+    // 雲朵裝飾
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    for(let i=0;i<6;i++){
+      const x = ((i*137)%W);
+      const y = (i*113)%H;
+      ctx.beginPath(); ctx.arc(x,y,34+ (i%3)*10,0,Math.PI*2); ctx.fill();
+    }
+  }
+
+  // ---------- 音效（Web Audio，不需外部檔案）----------
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  let audioCtx = null;
+  function ensureAudio(){
+    if(!audioCtx && AudioCtx) audioCtx = new AudioContext();
+    return audioCtx;
+  }
+  function playTone(type){
+    const ac = ensureAudio(); if(!ac) return;
+    const t = ac.currentTime;
+    const osc = ac.createOscillator(); const gain = ac.createGain();
+    osc.connect(gain); gain.connect(ac.destination);
+    osc.type = type === 'catch' ? 'square' : type === 'lose' ? 'sawtooth' : 'sine';
+    if(type==='catch'){ osc.frequency.setValueAtTime(660,t); osc.frequency.exponentialRampToValueAtTime(1320,t+0.12); gain.gain.setValueAtTime(0.12,t); gain.gain.exponentialRampToValueAtTime(0.001,t+0.12); osc.start(t); osc.stop(t+0.12); }
+    else if(type==='lose'){ osc.frequency.setValueAtTime(220,t); osc.frequency.linearRampToValueAtTime(110,t+0.3); gain.gain.setValueAtTime(0.12,t); gain.gain.linearRampToValueAtTime(0.001,t+0.3); osc.start(t); osc.stop(t+0.3); }
+    else { osc.frequency.setValueAtTime(900,t); gain.gain.setValueAtTime(0.08,t); gain.gain.exponentialRampToValueAtTime(0.001,t+0.15); osc.start(t); osc.stop(t+0.15); }
+  }
+
+  // ---------- 星星 ----------
+  function spawnStar(){
+    const r = 20 + Math.random()*14;
+    const x = r + Math.random()*(W - r*2);
+    const vy = speed + Math.random()*1.6;
+    stars.push({ x, y: -r-10, r, vy, rot: Math.random()*360 });
+  }
+  function updateStars(dt){
+    for(let i=stars.length-1;i>=0;i--){
+      const s = stars[i];
+      s.y += s.vy;
+      s.rot += 3;
+      // 接到？
+      const catBottom = H * 0.08 + 56; // 貓咪大約位置
+      if(s.y + s.r > catBottom &&
+         s.x + s.r > catX && s.x - s.r < catX + catWidth){
+        stars.splice(i,1);
+        score += 10;
+        if(score > high){ high = score; localStorage.setItem('ocs_high', String(high)); elHigh.textContent = high; }
+        refreshHud();
+        playTone('catch');
+        // 稍微加速
+        speed = baseSpeed + score/400;
+        spawnInterval = Math.max(460, 860 - score/12);
+        continue;
+      }
+      // 掉出底部
+      if(s.y - s.r > H){
+        stars.splice(i,1);
+        lives--;
+        refreshHud();
+        playTone('lose');
+        if(lives <= 0) endGame();
+        continue;
+      }
+    }
+    // 續生
+    spawnTimer += dt;
+    if(spawnTimer >= spawnInterval){ spawnTimer = 0; spawnStar(); }
+  }
+  function drawStars(){
+    ctx.save();
+    for(const s of stars){
+      ctx.translate(s.x, s.y);
+      ctx.rotate(s.rot * Math.PI/180);
+      ctx.fillStyle = '#ffd700';
+      ctx.shadowColor = '#ffd700'; ctx.shadowBlur = 12;
+      ctx.beginPath();
+      for(let k=0;k<5;k++){
+        const a = (k*144 - 18) * Math.PI/180;
+        const r = k%2===0 ? s.r : s.r*0.45;
+        ctx.lineTo(Math.cos(a)*r, Math.sin(a)*r);
+      }
+      ctx.closePath(); ctx.fill();
+      ctx.translate(-s.x, -s.y);
+    }
+    ctx.restore();
+  }
+
+  // ---------- 主迴圈 ----------
+  function loop(now){
+    if(!playing){ return; }
+    const dt = now - lastTime; lastTime = now;
+    updateStars(dt);
+    drawBg();
+    drawStars();
+    animId = requestAnimationFrame(loop);
+  }
+
+  function refreshHud(){
+    elScore.textContent = score;
+    elLives.textContent = '❤️'.repeat(Math.max(lives,0));
+  }
+
+  function startGame(){
+    score = 0; lives = 3; speed = baseSpeed; spawnTimer = 0; spawnInterval = 860;
+    stars.length = 0; catX = (W - catWidth)/2;
+    elCat.style.left = catX + 'px';
+    refreshHud(); elHigh.textContent = high;
+    elMenu.style.display = 'none';
+    elOverlay.classList.remove('show');
+    playing = true; lastTime = performance.now(); animId = requestAnimationFrame(loop);
+    try{ ensureAudio(); }catch(e){}
+  }
+
+  function endGame(){
+    playing = false;
+    if(animId) cancelAnimationFrame(animId);
+    elOvTitle.textContent = '遊戲結束';
+    elOvMsg.textContent = '太可惜了，沒接到幾顆星星～';
+    elOvScore.textContent = score;
+    elOverlay.classList.add('show');
+  }
+
+  // ---------- 控制 ----------
+  function moveCat(dx){
+    if(!playing) return;
+    catX += dx * catSpeed;
+    if(catX < 0) catX = 0;
+    if(catX > W - catWidth) catX = W - catWidth;
+    elCat.style.left = catX + 'px';
+  }
+
+  // 觸控拖動貓咪
+  let touchX = null;
+  elCat.addEventListener('touchstart', e=>{
+    if(!playing) return;
+    e.preventDefault();
+    touchX = e.touches[0].clientX - catX;
+  }, {passive:false});
+  elCat.addEventListener('touchmove', e=>{
+    if(!playing || touchX===null) return;
+    e.preventDefault();
+    catX = e.touches[0].clientX - touchX;
+    if(catX < 0) catX = 0;
+    if(catX > W - catWidth) catX = W - catWidth;
+    elCat.style.left = catX + 'px';
+  }, {passive:false});
+  elCat.addEventListener('touchend', ()=>{ touchX = null; });
+
+  // 左右按鈕（防連發）
+  function holdBtn(btn, dir){
+    let t=0;
+    const start=()=>{ t=setInterval(()=>moveCat(dir), 30); };
+    const stop=()=>{ clearInterval(t); t=0; };
+    btn.addEventListener('touchstart', e=>{ e.preventDefault(); start(); }, {passive:false});
+    btn.addEventListener('touchend', stop);
+    btn.addEventListener('touchcancel', stop);
+    btn.addEventListener('mousedown', e=>{ e.preventDefault(); start(); });
+    btn.addEventListener('mouseup', stop);
+    btn.addEventListener('mouseleave', stop);
+  }
+  holdBtn(btnLeft, -1);
+  holdBtn(btnRight, 1);
+
+  // 鍵盤（電腦）
+  window.addEventListener('keydown', e=>{
+    if(e.key==='ArrowLeft'){ e.preventDefault(); moveCat(-1); }
+    if(e.key==='ArrowRight'){ e.preventDefault(); moveCat(1); }
+    if(e.key===' ' && !playing){ e.preventDefault(); btnStart.click(); }
+  });
+
+  btnStart.addEventListener('click', startGame);
+  btnRetry.addEventListener('click', startGame);
+
+  // 初始
+  resize();
+  drawBg();
+})();
+</script>
+
+</body>
+</html>
