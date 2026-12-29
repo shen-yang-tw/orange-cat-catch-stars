@@ -110,8 +110,8 @@
 |---|---|---|
 | Git Commit（本地） | `5db2e68` feat: 初始版本 - 橘貓接星星手機小遊戲 | 3 個檔案（index.html, SDD.md, TDD.md） |
 | GitHub 推送 | `origin/main` 已推送 | repo: https://github.com/shen-yang-tw/orange-cat-catch-stars |
-| GitHub Pages | 建置中 | https://shen-yang-tw.github.io/orange-cat-catch-stars/ |
-| 下一輪第一個具體動作 | 等 GitHub Pages 建置完成 → 實測部署連結（桌機＋手機）→ 撰寫 README 與一頁交付報告 → 交付 | — |
+| GitHub Pages | 已上線並可開（HTTP 200） | https://shen-yang-tw.github.io/orange-cat-catch-stars/（推送後自動更新） |
+| 下一輪第一個具體動作 | 交付完成，無後續動作；如需修改請從 HANDOVER-STATE.md 接續 | — |
 
 ---
 
